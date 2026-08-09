@@ -8,7 +8,7 @@ Program korzysta z Pythona do odczytu danych oraz HTML/CSS do generowania layout
 
 ![Funkcjonalność aplikacji](jakdziala.png)
 ![Przykładowe wyniki z serii wyścigów szablon: Basic](wyniki-3.png)
-![Przykładowe wyniki z serii wyścigów szablon: Minimalistyczny](wyniki-10.png)
+![Przykładowe wyniki z serii wyścigów szablon: Minimalistyczny](wyniki-10_1.png)
 ![Przykładowe wyniki z wyścigu szablon: Minimalistyczny](wyniki-9.png)
 
 
