@@ -65,4 +65,4 @@ Results Enhancer Studio jest niezależnym narzędziem do graficznego opracowania
 
 **Jan Doniec**
 
-Projekt i wykonanie: Jan Doniec # ResultsEnhancer
+Projekt i wykonanie: Jan Doniec 
