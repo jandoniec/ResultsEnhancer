@@ -1,0 +1,1671 @@
+Wygenerowałem taką instrukcje dla przyszłych uytkowników. Mam nadzieje ze sie przyda.
+
+© Jan Doniec | 2026
+
+
+RESULTS ENHANCER STUDIO
+INSTRUKCJA DLA PROGRAMISTÓW: TWORZENIE NOWEGO SZABLONU / LAYOUTU
+=================================================================
+
+Wersja dokumentu: 1.0
+Dotyczy architektury: Python + Flask + Jinja2 + HTML/CSS + Playwright
+Przeznaczenie: programista tworzący kolejny motyw graficzny bez modyfikowania parsera SOR i logiki aplikacji.
+
+
+SPIS TREŚCI
+-----------
+
+1. Cel i filozofia systemu
+2. Jak działa cały pipeline
+3. Struktura katalogów projektu
+4. Co dokładnie jest "szablonem"
+5. Jak aplikacja wykrywa dostępne szablony
+6. Dwa obowiązkowe tryby: race i general
+7. Kontrakt danych przekazywanych do HTML
+8. Kontrakt danych przekazywanych do CSS
+9. Struktura obiektu data
+10. Struktura obiektu columns
+11. Zasady dla klasyfikacji generalnej
+12. Zasady dla pojedynczego wyścigu
+13. Logo regat
+14. Sponsorzy / partnerzy
+15. Kolor przewodni
+16. Rozmiar planszy i responsywność
+17. Fonty i typografia
+18. Tabela wyników
+19. Najważniejsze pułapki CSS
+20. Informacje techniczne SOR i display_info
+21. Wyniki końcowe i liczba wyścigów
+22. Minimalny szablon general.html
+23. Minimalny szablon race.html
+24. Minimalny style.css
+25. Jak stworzyć nowy motyw krok po kroku
+26. Jak testować nowy motyw
+27. Testy graniczne, które MUSZĄ przejść
+28. Co wolno zmieniać w samym szablonie
+29. Czego NIE zmieniać bez potrzeby
+30. Checklista przed oddaniem szablonu
+31. Diagnostyka typowych błędów
+32. Zalecenia projektowe
+
+
+1. CEL I FILOZOFIA SYSTEMU
+--------------------------
+
+Results Enhancer Studio rozdziela odpowiedzialności na dwie warstwy:
+
+A. PYTHON
+   - wczytuje plik HTML z systemu SOR,
+   - rozpoznaje rodzaj wyników,
+   - wyciąga dane z tabel,
+   - przetwarza logo,
+   - zarządza partnerami,
+   - przygotowuje zmienne dla Jinja2,
+   - renderuje HTML,
+   - uruchamia Chromium przez Playwright,
+   - eksportuje gotowy layout do PNG.
+
+B. HTML + CSS
+   - odpowiada WYŁĄCZNIE za wygląd końcowej planszy,
+   - określa hierarchię wizualną,
+   - pozycję logo,
+   - wygląd tabeli,
+   - odstępy,
+   - kolory,
+   - typografię,
+   - stopkę sponsorów,
+   - sposób prezentacji danych.
+
+Najważniejsza zasada:
+
+NOWY LAYOUT POWINIEN BYĆ MOŻLIWY DO STWORZENIA PRZEZ DODANIE NOWEGO
+KATALOGU W "templates/" BEZ MODYFIKOWANIA parser.py.
+
+W większości przypadków nie powinno być również potrzeby modyfikowania app.py
+ani render.py.
+
+
+2. JAK DZIAŁA CAŁY PIPELINE
+---------------------------
+
+Schemat:
+
+SOR HTML
+   |
+   v
+parser.py
+   |
+   v
+ResultsData
+   |
+   v
+render.py
+   |
+   +--> wybór theme
+   +--> wybór race/general
+   +--> obróbka logo
+   +--> przygotowanie kolumn
+   +--> filtrowanie display_info
+   +--> obliczenie race_count
+   +--> obliczenie general_heading
+   |
+   v
+Jinja2
+   |
+   +--> templates/<theme>/race.html
+   +--> templates/<theme>/general.html
+   +--> templates/<theme>/style.css
+   |
+   v
+HTML
+   |
+   v
+Playwright / Chromium
+   |
+   v
+screenshot elementu #canvas
+   |
+   v
+PNG
+
+
+3. STRUKTURA KATALOGÓW PROJEKTU
+-------------------------------
+
+Przykładowa struktura:
+
+resultsenchancer/
+|
+|-- app.py
+|-- parser.py
+|-- render.py
+|-- requirements.txt
+|
+|-- templates/
+|   |
+|   |-- minimal/
+|   |   |-- race.html
+|   |   |-- general.html
+|   |   `-- style.css
+|   |
+|   |-- basic/
+|   |   |-- race.html
+|   |   |-- general.html
+|   |   `-- style.css
+|   |
+|   `-- nowy_szablon/
+|       |-- race.html
+|       |-- general.html
+|       `-- style.css
+|
+`-- uploads/
+    `-- pliki robocze aplikacji
+
+
+4. CO DOKŁADNIE JEST "SZABLONEM"
+--------------------------------
+
+Jeden szablon = jeden katalog w "templates/".
+
+Każdy katalog musi zawierać DOKŁADNIE trzy wymagane pliki:
+
+1. race.html
+2. general.html
+3. style.css
+
+Przykład:
+
+templates/editorial/
+    race.html
+    general.html
+    style.css
+
+"editorial" jest wtedy techniczną nazwą theme.
+
+Nie trzeba rejestrować go ręcznie w Pythonie, jeżeli aplikacja korzysta z
+automatycznego wykrywania katalogów.
+
+
+5. JAK APLIKACJA WYKRYWA DOSTĘPNE SZABLONY
+-------------------------------------------
+
+app.py skanuje katalog "templates/".
+
+Katalog jest uznawany za poprawny theme tylko wtedy, gdy zawiera jednocześnie:
+
+- style.css
+- race.html
+- general.html
+
+Jeżeli któregoś pliku brakuje, theme nie powinien pojawić się na liście.
+
+Nazwa katalogu powinna zawierać tylko bezpieczne znaki:
+
+A-Z
+a-z
+0-9
+_
+-
+
+Przykłady poprawne:
+
+basic
+minimal
+editorial
+dnf_dark
+broadcast-01
+
+Przykłady niewskazane:
+
+My Beautiful Theme
+theme/pl
+../../test
+
+render.py dodatkowo sprawdza nazwę theme wyrażeniem regularnym i blokuje
+niebezpieczne ścieżki.
+
+
+6. DWA OBOWIĄZKOWE TRYBY: RACE I GENERAL
+----------------------------------------
+
+System ma dwa rodzaje danych:
+
+A. race
+   Wyniki jednego wyścigu.
+
+B. general
+   Klasyfikacja generalna / seria wyścigów.
+
+Dlatego KAŻDY theme musi mieć dwa osobne HTML-e:
+
+race.html
+general.html
+
+Nie wolno zakładać, że jedna tabela nadaje się do obu przypadków.
+
+Przykład general:
+
+Poz. | Jacht | Nr żagla | Sternik | Klub | W 1 | W 2 | W 3 | Punkty
+
+Przykład race:
+
+Poz. | Jacht | Nr żagla | Sternik | Klub | Yardstick | Czas mety |
+Czas trasy | Czas skor. | Delta | Punkty
+
+
+7. KONTRAKT DANYCH PRZEKAZYWANYCH DO HTML
+-----------------------------------------
+
+render.py przekazuje do template.render(...) następujące zmienne:
+
+data
+columns
+accent
+event_logo
+sponsor_logos
+sponsor_count
+show_warning
+canvas_width
+canvas_height
+css
+display_info
+race_count
+final_results
+general_heading
+
+Szablon powinien używać tylko tych zmiennych albo pól obiektu data.
+
+Nie należy tworzyć zależności od lokalnych zmiennych z app.py.
+
+
+8. KONTRAKT DANYCH PRZEKAZYWANYCH DO CSS
+----------------------------------------
+
+style.css NIE jest zwykłym statycznym CSS-em.
+
+Przed wstawieniem do HTML render.py przepuszcza go przez Jinja2.
+
+Dostępne są co najmniej:
+
+{{ accent }}
+{{ canvas_width }}
+{{ canvas_height }}
+{{ sponsor_count }}
+
+Przykład:
+
+:root {
+    --accent: {{ accent }};
+}
+
+#canvas {
+    width: {{ canvas_width }}px;
+    height: {{ canvas_height }}px;
+}
+
+Dzięki temu kolor przewodni oraz rozmiar planszy mogą działać dynamicznie.
+
+UWAGA:
+Jeżeli napiszesz:
+
+--accent: {{ accent }};
+
+a style.css NIE zostanie wyrenderowany przez Jinja, przeglądarka dostanie
+dosłownie "{{ accent }}" i kolor nie zadziała.
+
+Aktualny render.py renderuje CSS przez:
+
+env.from_string(css_source).render(...)
+
+więc należy korzystać z tego mechanizmu.
+
+
+9. STRUKTURA OBIEKTU data
+-------------------------
+
+parser.py tworzy obiekt ResultsData.
+
+Najważniejsze pola:
+
+data.event_name
+    Nazwa regat.
+
+data.organizer
+    Organizator / klub.
+
+data.date_text
+    Tekst daty znaleziony w SOR.
+    Nie każdy theme musi go pokazywać.
+
+data.section_title
+    Oryginalny tytuł sekcji SOR, np. "Wyniki generalne".
+
+data.warning
+    Komunikat o nieoficjalnych wynikach.
+
+data.info
+    Lista informacji technicznych / opisowych z SOR.
+
+data.columns
+    Lista nazw wszystkich kolumn.
+
+data.rows
+    Lista wszystkich wierszy wyników.
+
+data.result_kind
+    "race" albo "general".
+
+
+10. STRUKTURA OBIEKTU columns
+-----------------------------
+
+Do HTML nie jest przekazywane samo data.columns, lecz również przygotowane
+"columns".
+
+Każdy element columns ma postać logicznie równoważną:
+
+{
+    "index": 0,
+    "name": "Poz.",
+    "numeric": False
+}
+
+Pola:
+
+col.index
+    Indeks tej kolumny w data.rows.
+
+col.name
+    Nazwa wyświetlana w nagłówku.
+
+col.numeric
+    True, jeśli render.py uzna kolumnę za numeryczną.
+
+Za numeryczne uznawane są m.in.:
+
+- W 1
+- W 2
+- W 3
+- Punkty
+- Delta
+- Czas...
+- Yardstick
+
+Typowy kod:
+
+{% for col in columns %}
+    <th class="{% if col.numeric %}num{% endif %}">
+        {{ col.name }}
+    </th>
+{% endfor %}
+
+W wierszu:
+
+{% for col in columns %}
+    {% set value = row[col.index] %}
+    <td class="{% if col.numeric %}num{% endif %}">
+        {{ value }}
+    </td>
+{% endfor %}
+
+
+11. ZASADY DLA KLASYFIKACJI GENERALNEJ
+--------------------------------------
+
+W general.html należy używać:
+
+{{ general_heading }}
+
+NIE należy na sztywno wpisywać:
+
+"Wyniki generalne"
+
+Dlaczego?
+
+render.py automatycznie ustala prawidłowy tytuł.
+
+Przykłady:
+
+Wyniki generalne po 1 wyścigu
+Wyniki generalne po 2 wyścigach
+Wyniki generalne po 5 wyścigach
+
+Jeżeli użytkownik zaznaczy checkbox "Wyniki końcowe":
+
+Wyniki końcowe
+
+Dlatego poprawnie:
+
+<div class="section-title">{{ general_heading }}</div>
+
+Niepoprawnie:
+
+<div class="section-title">Wyniki generalne</div>
+
+
+12. ZASADY DLA POJEDYNCZEGO WYŚCIGU
+-----------------------------------
+
+race.html może korzystać z:
+
+data.section_title
+
+albo własnego fallbacku:
+
+{{ data.section_title or 'Wyniki wyścigu' }}
+
+W tym trybie NIE należy używać general_heading.
+
+
+13. LOGO REGAT
+--------------
+
+Logo regat jest przekazywane jako:
+
+event_logo
+
+To gotowy data URI albo None.
+
+Dlatego zawsze sprawdzaj jego obecność:
+
+{% if event_logo %}
+    <img class="event-logo" src="{{ event_logo }}" alt="Logo regat">
+{% endif %}
+
+Nie zakładaj, że logo istnieje.
+
+CSS powinien mieć:
+
+object-fit: contain;
+
+Przykład:
+
+.event-logo {
+    width: 140px;
+    height: 80px;
+    object-fit: contain;
+}
+
+Nie stosować:
+
+object-fit: cover;
+
+bo może przycinać logo.
+
+
+14. SPONSORZY / PARTNERZY
+-------------------------
+
+sponsor_logos jest listą gotowych URI obrazków.
+
+Kolejność w liście = kolejność ustawiona przez użytkownika w aplikacji.
+
+Najważniejsza zasada:
+
+JEŚLI NIE MA SPONSORÓW, SEKCJA "PARTNERZY" NIE MOŻE SIĘ WYŚWIETLAĆ.
+
+Poprawnie:
+
+{% if sponsor_logos %}
+<footer class="footer">
+    <div class="footer-label">PARTNERZY</div>
+    <div class="sponsors">
+        {% for logo in sponsor_logos %}
+            <img src="{{ logo }}" alt="Sponsor">
+        {% endfor %}
+    </div>
+</footer>
+{% endif %}
+
+Niepoprawnie:
+
+<footer class="footer">
+    <div>PARTNERZY</div>
+    ...
+</footer>
+
+bez warunku.
+
+System obsługuje po stronie aplikacji:
+
+PNG
+JPG
+JPEG
+WEBP
+SVG
+PDF
+
+PDF jest przed renderowaniem zamieniany na PNG z pierwszej strony.
+
+Twórca theme nie musi rozpoznawać formatu.
+
+Dla wszystkich logotypów należy stworzyć jednakowy slot wizualny:
+
+.sponsors img {
+    width: 145px;
+    height: 50px;
+    object-fit: contain;
+    object-position: center;
+}
+
+To daje podobną optyczną wielkość różnym proporcjom logo.
+
+UWAGA:
+"Ta sama szerokość i wysokość slotu" nie oznacza rozciągania grafiki.
+object-fit: contain zachowuje proporcje.
+
+
+15. KOLOR PRZEWODNI
+-------------------
+
+Kolor użytkownika jest przekazany jako:
+
+accent
+
+Najlepsza praktyka:
+
+:root {
+    --accent: {{ accent }};
+}
+
+Potem:
+
+.element {
+    color: var(--accent);
+}
+
+Nie wpisywać koloru przewodniego na sztywno w wielu miejscach.
+
+Dzięki temu jeden theme może pracować np. jako:
+
+#0B5EA8
+#FF0000
+#111111
+#00A651
+
+Basic może używać accent bardzo subtelnie.
+Inny theme może używać go agresywnie.
+
+Ważne, aby wybrany kolor faktycznie miał widoczny efekt w theme.
+
+
+16. ROZMIAR PLANSZY I RESPONSYWNOŚĆ
+-----------------------------------
+
+Plansza jest elementem:
+
+#canvas
+
+Playwright robi screenshot właśnie tego elementu.
+
+Dlatego KAŻDY theme musi mieć:
+
+<section id="canvas">
+
+Bez tego eksport PNG nie zadziała prawidłowo.
+
+CSS:
+
+#canvas {
+    width: {{ canvas_width }}px;
+    height: {{ canvas_height }}px;
+}
+
+Nie wpisywać na sztywno 1920 x 1080.
+
+Program może pracować również w innych wymiarach.
+
+Przykłady:
+
+1920 x 1080
+1080 x 1350
+1080 x 1080
+2560 x 1440
+
+Jeśli theme ma być elastyczny, opieraj rozmiary na:
+
+- flex
+- grid
+- procentach
+- clamp()
+- vw/vh tylko bardzo ostrożnie
+- zmiennych Jinja
+
+
+17. FONTY I TYPOGRAFIA
+----------------------
+
+Obecny kierunek projektowy używa Inter.
+
+Przykład:
+
+@import url(
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap'
+);
+
+font-family:
+    "Inter",
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+
+Przykładowa hierarchia:
+
+event-title      800-900
+section-title    800-900
+eyebrow          800-900
+thead            700-900
+boat             700-800
+points           800-900
+normal data      400-600
+metadata         400-600
+
+UWAGA:
+Google Fonts wymaga połączenia z siecią przy renderowaniu.
+Chromium używa wait_until="networkidle", więc zazwyczaj font zdąży się pobrać.
+
+Jeżeli program ma pracować całkowicie offline, nowy developer powinien
+zastosować font systemowy lub przygotować własny mechanizm lokalnego hostowania.
+Nie należy losowo dodawać zależności od zewnętrznych fontów bez uzgodnienia.
+
+
+18. TABELA WYNIKÓW
+------------------
+
+Tabela powinna zachowywać kolejność kolumn z danych.
+
+Nie należy ręcznie przepisywać:
+
+Poz.
+Jacht
+Sternik
+...
+
+bo liczba kolumn w SOR jest zmienna.
+
+General może mieć:
+
+W 1
+W 2
+
+albo:
+
+W 1
+W 2
+W 3
+W 4
+W 5
+W 6
+W 7
+W 8
+
+Template musi to obsłużyć automatycznie.
+
+Poprawnie:
+
+{% for col in columns %}
+
+Niepoprawnie:
+
+<th>W 1</th>
+<th>W 2</th>
+<th>W 3</th>
+
+na sztywno.
+
+
+19. NAJWAŻNIEJSZE PUŁAPKI CSS
+-----------------------------
+
+PUŁAPKA 1: flex: 1 na .table-wrap
+
+Jeżeli #canvas jest:
+
+display: flex;
+flex-direction: column;
+
+i ustawisz:
+
+.table-wrap {
+    flex: 1;
+}
+
+kontener tabeli zostanie rozciągnięty do wolnego miejsca.
+
+Przy małej liczbie jachtów powstanie ogromna pusta przestrzeń po ostatnim
+wierszu.
+
+Jeśli layout ma kończyć tabelę bezpośrednio po ostatnim jachcie:
+
+.table-wrap {
+    flex: 0 0 auto;
+}
+
+albo po prostu nie ustawiaj flex-grow.
+
+To był rzeczywisty problem w Basic.
+
+PUŁAPKA 2: stała wysokość tabeli
+
+Nie stosować:
+
+.table-wrap {
+    height: 600px;
+}
+
+jeżeli nie ma szczególnej potrzeby.
+
+PUŁAPKA 3: overflow: hidden przy złym wymiarze
+
+Może uciąć ostatni wiersz.
+
+PUŁAPKA 4: zbyt szerokie kolumny stałe
+
+General z 8 wyścigami nie zmieści się tak jak general z 2 wyścigami.
+
+PUŁAPKA 5: fixed font-size bez testu dla 1080 x 1350
+
+Theme może wyglądać dobrze w Full HD, ale źle w social media.
+
+
+20. INFORMACJE TECHNICZNE SOR I display_info
+---------------------------------------------
+
+SOR może przekazywać teksty typu:
+
+Grupa: YARDSTICK
+Klasa: Yardstick
+Start: ...
+Dystans: ...
+Zmiana: 2026-08-07 09:20:47
+Ostatnia zmiana: ...
+
+render.py przygotowuje:
+
+display_info
+
+i usuwa techniczne znaczniki aktualizacji typu:
+
+Zmiana:
+Ostatnia zmiana:
+
+Dlatego NOWY THEME POWINIEN PREFEROWAĆ:
+
+{% if display_info %}
+    <div class="section-meta">
+        {{ display_info | join(' / ') }}
+    </div>
+{% endif %}
+
+NIE należy bez potrzeby korzystać bezpośrednio z:
+
+data.info
+
+bo wtedy mogą wrócić techniczne daty i informacje, których celowo nie chcemy
+pokazywać na grafice.
+
+To jest ważny kontrakt projektowy.
+
+
+21. WYNIKI KOŃCOWE I LICZBA WYŚCIGÓW
+------------------------------------
+
+render.py liczy wyścigi na podstawie kolumn:
+
+W 1
+W 2
+W 3
+...
+
+Wartość:
+
+race_count
+
+Przykład:
+
+columns:
+Poz., Jacht, W 1, W 2, W 3, Punkty
+
+race_count = 3
+
+Dodatkowo:
+
+final_results
+
+jest booleanem pochodzącym z checkboxa aplikacji.
+
+Najlepiej NIE budować logiki tytułu w HTML.
+
+render.py przekazuje gotowe:
+
+general_heading
+
+Może ono wynosić:
+
+Wyniki generalne po 1 wyścigu
+Wyniki generalne po 4 wyścigach
+Wyniki końcowe
+
+Template ma je tylko wyświetlić.
+
+
+22. MINIMALNY SZABLON general.html
+----------------------------------
+
+Poniższy kod pokazuje wymagane elementy, a nie docelowy design:
+
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<style>{{ css | safe }}</style>
+</head>
+<body>
+
+<section id="canvas">
+
+    <header class="topbar">
+        {% if event_logo %}
+        <img class="event-logo" src="{{ event_logo }}" alt="Logo regat">
+        {% endif %}
+
+        <div class="event-title">
+            {{ data.event_name }}
+        </div>
+
+        {% if data.organizer %}
+        <div class="event-meta">
+            {{ data.organizer }}
+        </div>
+        {% endif %}
+    </header>
+
+    <div class="section-head">
+        <div>
+            <div class="section-title">
+                {{ general_heading }}
+            </div>
+
+            {% if display_info %}
+            <div class="section-meta">
+                {{ display_info | join(' / ') }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="kind">SERIA</div>
+    </div>
+
+    {% if show_warning and data.warning %}
+    <div class="warning">
+        {{ data.warning }}
+    </div>
+    {% endif %}
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    {% for col in columns %}
+                    <th class="{% if col.numeric %}num{% endif %}">
+                        {{ col.name }}
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for row in data.rows %}
+                <tr>
+                    {% for col in columns %}
+                    {% set value = row[col.index] %}
+
+                    <td class="
+                        {% if loop.index == 1 %}pos{% endif %}
+                        {% if loop.index == 2 %}boat{% endif %}
+                        {% if col.numeric %}num{% endif %}
+                        {% if 'Punk' in col.name %}points{% endif %}
+                    ">
+                        {{ value }}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if sponsor_logos %}
+    <footer class="footer">
+        <div class="footer-label">PARTNERZY</div>
+
+        <div class="sponsors">
+            {% for logo in sponsor_logos %}
+            <img src="{{ logo }}" alt="Sponsor">
+            {% endfor %}
+        </div>
+    </footer>
+    {% endif %}
+
+</section>
+
+</body>
+</html>
+
+
+23. MINIMALNY SZABLON race.html
+-------------------------------
+
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<style>{{ css | safe }}</style>
+</head>
+<body>
+
+<section id="canvas">
+
+    <header class="topbar">
+        {% if event_logo %}
+        <img class="event-logo" src="{{ event_logo }}" alt="Logo regat">
+        {% endif %}
+
+        <div class="event-title">
+            {{ data.event_name }}
+        </div>
+
+        {% if data.organizer %}
+        <div class="event-meta">
+            {{ data.organizer }}
+        </div>
+        {% endif %}
+    </header>
+
+    <div class="section-head">
+        <div>
+            <div class="section-title">
+                {{ data.section_title or 'Wyniki wyścigu' }}
+            </div>
+
+            {% if display_info %}
+            <div class="section-meta">
+                {{ display_info | join(' / ') }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="kind">WYŚCIG</div>
+    </div>
+
+    {% if show_warning and data.warning %}
+    <div class="warning">
+        {{ data.warning }}
+    </div>
+    {% endif %}
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    {% for col in columns %}
+                    <th class="{% if col.numeric %}num{% endif %}">
+                        {{ col.name }}
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for row in data.rows %}
+                <tr>
+                    {% for col in columns %}
+                    {% set value = row[col.index] %}
+
+                    <td class="
+                        {% if loop.index == 1 %}pos{% endif %}
+                        {% if loop.index == 2 %}boat{% endif %}
+                        {% if col.numeric %}num{% endif %}
+                        {% if 'Punk' in col.name %}points{% endif %}
+                    ">
+                        {{ value }}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if sponsor_logos %}
+    <footer class="footer">
+        <div class="footer-label">PARTNERZY</div>
+
+        <div class="sponsors">
+            {% for logo in sponsor_logos %}
+            <img src="{{ logo }}" alt="Sponsor">
+            {% endfor %}
+        </div>
+    </footer>
+    {% endif %}
+
+</section>
+
+</body>
+</html>
+
+
+24. MINIMALNY style.css
+-----------------------
+
+:root {
+    --accent: {{ accent }};
+    --ink: #111111;
+    --muted: #667085;
+    --line: #e4e7ec;
+    --paper: #ffffff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Inter, Arial, sans-serif;
+}
+
+#canvas {
+    width: {{ canvas_width }}px;
+    height: {{ canvas_height }}px;
+
+    background: var(--paper);
+
+    padding: 50px;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+}
+
+.event-logo {
+    width: 140px;
+    height: 75px;
+
+    object-fit: contain;
+}
+
+.event-title {
+    font-size: 38px;
+    font-weight: 900;
+}
+
+.section-head {
+    margin-top: 30px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+
+.section-title {
+    font-size: 28px;
+    font-weight: 900;
+}
+
+.table-wrap {
+    margin-top: 20px;
+
+    border: 1px solid var(--line);
+
+    /*
+    Nie dodawać flex: 1, jeżeli tabela ma kończyć się
+    zaraz po ostatnim jachcie.
+    */
+    flex: 0 0 auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+th,
+td {
+    padding: 14px;
+}
+
+th {
+    text-align: left;
+}
+
+.num {
+    text-align: right;
+}
+
+.boat {
+    font-weight: 800;
+}
+
+.points {
+    font-weight: 900;
+}
+
+.footer {
+    margin-top: 20px;
+    border-top: 1px solid var(--line);
+
+    display: flex;
+    align-items: center;
+}
+
+.sponsors {
+    flex: 1;
+
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 24px;
+
+    flex-wrap: wrap;
+}
+
+.sponsors img {
+    width: 145px;
+    height: 50px;
+
+    object-fit: contain;
+}
+
+
+25. JAK STWORZYĆ NOWY MOTYW KROK PO KROKU
+-----------------------------------------
+
+KROK 1
+
+W katalogu:
+
+templates/
+
+utwórz np.:
+
+templates/editorial/
+
+
+KROK 2
+
+Skopiuj jako punkt startowy jeden z istniejących theme:
+
+templates/basic/
+lub
+templates/minimal/
+
+
+KROK 3
+
+Upewnij się, że nowy katalog ma:
+
+race.html
+general.html
+style.css
+
+
+KROK 4
+
+Zmień WYŁĄCZNIE wygląd.
+
+Na początku nie zmieniaj:
+
+- nazw zmiennych Jinja,
+- mechanizmu tabeli,
+- pętli po columns,
+- pętli po rows,
+- warunku sponsor_logos,
+- id="canvas".
+
+
+KROK 5
+
+W general.html upewnij się, że używasz:
+
+{{ general_heading }}
+
+
+KROK 6
+
+W obu HTML-ach użyj:
+
+display_info
+
+zamiast surowego data.info.
+
+
+KROK 7
+
+Dodaj:
+
+{% if sponsor_logos %}
+
+wokół całej sekcji partnerów.
+
+
+KROK 8
+
+W style.css dodaj:
+
+:root {
+    --accent: {{ accent }};
+}
+
+
+KROK 9
+
+Ustaw rozmiar:
+
+#canvas {
+    width: {{ canvas_width }}px;
+    height: {{ canvas_height }}px;
+}
+
+
+KROK 10
+
+Uruchom aplikację ponownie.
+
+Lista theme jest generowana przy pracy aplikacji, ale restart jest zalecany po
+dodaniu nowych plików.
+
+
+26. JAK TESTOWAĆ NOWY MOTYW
+---------------------------
+
+Nie wystarczy sprawdzić jednego pliku wyników.
+
+Minimum:
+
+TEST A
+Pojedynczy wyścig, 5-10 jachtów.
+
+TEST B
+General, 1 wyścig.
+
+Nagłówek:
+Wyniki generalne po 1 wyścigu
+
+TEST C
+General, 2 wyścigi.
+
+Nagłówek:
+Wyniki generalne po 2 wyścigach
+
+TEST D
+General, 5-8 wyścigów.
+
+Sprawdź, czy kolumny W n się mieszczą.
+
+TEST E
+General z checkboxem "Wyniki końcowe".
+
+Nagłówek:
+Wyniki końcowe
+
+TEST F
+Bez logo regat.
+
+Layout nie może się rozpaść.
+
+TEST G
+Bez sponsorów.
+
+Nie może istnieć:
+- napis PARTNERZY,
+- pusta stopka,
+- dziura po stopce.
+
+TEST H
+1 sponsor.
+
+Logo nie może być przesadnie wielkie.
+
+TEST I
+6-10 sponsorów.
+
+Logo powinny zachować podobną wielkość i odpowiednio się ułożyć.
+
+TEST J
+Długie nazwy:
+- jachtu,
+- sternika,
+- klubu.
+
+Nie mogą zniszczyć tabeli.
+
+TEST K
+Format 1920 x 1080.
+
+TEST L
+Format 1080 x 1350.
+
+TEST M
+Inny accent niż niebieski.
+
+Sprawdź np.:
+#E10600
+#00A651
+#111111
+
+Jeżeli nic wizualnie się nie zmienia, theme nie wykorzystuje accent prawidłowo.
+
+
+27. TESTY GRANICZNE, KTÓRE MUSZĄ PRZEJŚĆ
+----------------------------------------
+
+1. 1 jacht.
+2. 20+ jachtów.
+3. Bardzo długa nazwa wydarzenia.
+4. Brak organizatora.
+5. Brak event_logo.
+6. Brak sponsorów.
+7. Jeden sponsor panoramiczny.
+8. Jeden sponsor pionowy.
+9. SVG.
+10. JPG.
+11. PNG z przezroczystością.
+12. PDF jako logo.
+13. General z W 1.
+14. General z W 1 ... W 8.
+15. Wiersz z DNS.
+16. Wiersz z RET.
+17. Puste pole Klub.
+18. Długie polskie znaki.
+19. Accent bardzo jasny.
+20. Accent bardzo ciemny.
+
+
+28. CO WOLNO ZMIENIAĆ W SAMYM SZABLONIE
+----------------------------------------
+
+Można dowolnie zmieniać:
+
+- grid,
+- flex,
+- kolejność bloków,
+- rozmiary fontów,
+- font-weight,
+- kolory,
+- tła,
+- obramowania,
+- tabelę,
+- stopkę,
+- położenie logo,
+- oznaczenie top 3,
+- sposób prezentacji "SERIA/WYŚCIG",
+- dekoracje,
+- pseudo-elementy,
+- gradienty,
+- układ sponsorów,
+- wygląd warninga,
+- układ responsywny.
+
+Można np. stworzyć:
+
+broadcast
+editorial
+dark
+minimal
+premium
+social
+newspaper
+sailgp_like
+
+bez modyfikowania parsera.
+
+
+29. CZEGO NIE ZMIENIAĆ BEZ POTRZEBY
+-----------------------------------
+
+Nie modyfikować parser.py tylko dlatego, że theme chce inny wygląd.
+
+Nie modyfikować ResultsData, jeśli problem jest czysto wizualny.
+
+Nie dodawać wyjątków:
+
+if theme == "X"
+
+do render.py, jeżeli to można osiągnąć w CSS/HTML.
+
+Nie kodować listy sponsorów na sztywno.
+
+Nie kodować liczby W 1, W 2 itd.
+
+Nie hardkodować 1920 x 1080.
+
+Nie usuwać #canvas.
+
+Nie usuwać Jinja z CSS, jeśli theme korzysta z accent albo wymiarów.
+
+Nie używać data.info, jeżeli chodzi o wyświetlane metadata; preferować
+display_info.
+
+Nie wyświetlać footer sponsorów bez warunku.
+
+
+30. CHECKLISTA PRZED ODDANIEM SZABLONU
+--------------------------------------
+
+[ ] Katalog znajduje się bezpośrednio w templates/
+[ ] Jest race.html
+[ ] Jest general.html
+[ ] Jest style.css
+[ ] Jest element id="canvas"
+[ ] CSS używa canvas_width i canvas_height
+[ ] Kolor accent działa
+[ ] general.html używa general_heading
+[ ] general.html obsługuje wyniki końcowe
+[ ] Liczba kolumn W n jest dynamiczna
+[ ] race.html działa
+[ ] general.html działa
+[ ] display_info jest używane zamiast data.info
+[ ] warning można ukryć
+[ ] brak event_logo nie psuje layoutu
+[ ] brak sponsorów usuwa całą sekcję partnerów
+[ ] wiele sponsorów wygląda poprawnie
+[ ] sponsorzy używają object-fit: contain
+[ ] tabela nie tworzy sztucznej pustej przestrzeni
+[ ] nie ma zbędnego flex: 1 na table-wrap
+[ ] długie nazwy nie rozwalają szerokości
+[ ] theme działa z 1920 x 1080
+[ ] theme działa z co najmniej jednym formatem pionowym
+[ ] export PNG wygląda tak samo jak preview
+
+
+31. DIAGNOSTYKA TYPOWYCH BŁĘDÓW
+-------------------------------
+
+PROBLEM:
+Theme nie pojawia się na liście.
+
+SPRAWDŹ:
+Czy są wszystkie trzy pliki:
+
+race.html
+general.html
+style.css
+
+
+PROBLEM:
+Minimal i Basic wyglądają identycznie.
+
+SPRAWDŹ:
+Czy naprawdę edytowane są dwa różne katalogi.
+Czy render.py dostaje prawidłowe theme.
+Czy nazwa katalogu odpowiada value w select.
+Czy style.css faktycznie różnią się wizualnie.
+
+
+PROBLEM:
+Accent nie działa.
+
+SPRAWDŹ:
+Czy style.css ma:
+
+--accent: {{ accent }};
+
+Czy CSS jest renderowany przez Jinja.
+
+Czy elementy faktycznie używają:
+
+var(--accent)
+
+
+PROBLEM:
+Po ostatnim jachcie jest wielka pusta przestrzeń.
+
+SPRAWDŹ:
+
+.table-wrap {
+    flex: 1;
+}
+
+Jeżeli występuje, usuń lub zmień na:
+
+flex: 0 0 auto;
+
+
+PROBLEM:
+Wyświetla się "PARTNERZY", mimo że nie dodano sponsorów.
+
+SPRAWDŹ:
+Czy cały footer jest w:
+
+{% if sponsor_logos %}
+...
+{% endif %}
+
+
+PROBLEM:
+Wracają techniczne daty "Zmiana:".
+
+SPRAWDŹ:
+Czy template korzysta z:
+
+display_info
+
+zamiast:
+
+data.info
+
+
+PROBLEM:
+"Wyniki końcowe" nie pojawiają się.
+
+SPRAWDŹ:
+Czy general.html korzysta z:
+
+{{ general_heading }}
+
+a nie z data.section_title.
+
+
+PROBLEM:
+SVG wygląda dobrze w preview, ale źle w eksporcie.
+
+SPRAWDŹ:
+Czy źródło zostało poprawnie zamienione na data URI.
+Czy SVG ma viewBox.
+Czy CSS nie wymusza object-fit: cover.
+
+
+PROBLEM:
+Logo sponsorów mają bardzo różne wielkości.
+
+ZAMIAST:
+
+max-width: 150px;
+max-height: 50px;
+
+lepiej rozważyć stały slot:
+
+width: 150px;
+height: 50px;
+object-fit: contain;
+
+
+32. ZALECENIA PROJEKTOWE
+------------------------
+
+A. Jeden theme powinien mieć jednoznaczny charakter.
+
+Jeśli dwa theme wyglądają prawie tak samo, nie ma sensu utrzymywać dwóch.
+
+B. Hierarchia ważniejsza od dekoracji.
+
+Najważniejsze:
+1. nazwa wydarzenia,
+2. rodzaj wyników,
+3. jacht,
+4. miejsce,
+5. punktacja/czas,
+6. metadata,
+7. sponsorzy.
+
+C. Sponsorzy są elementem brandingowym, a nie głównym contentem.
+
+Nie powinni konkurować z wynikami.
+
+D. Wyniki muszą być czytelne także na telefonie po zmniejszeniu PNG.
+
+E. Unikać "dashboard look", jeżeli celem jest grafika publikacyjna.
+
+F. Projektować layout jak grafikę sportową/editorial, nie jak panel administracyjny.
+
+G. Nie wyróżniać TOP 3 zbyt agresywnie, chyba że dany theme ma taki cel.
+
+H. Pamiętać, że dane pochodzą z zewnętrznego SOR i mogą mieć:
+- puste komórki,
+- bardzo długie nazwy,
+- wielkie litery,
+- różne oznaczenia DNS/RET/DNC,
+- zmienną liczbę wyścigów.
+
+I. CSS ma być odporny na dane, a nie przygotowany pod jeden przykładowy plik.
+
+
+PODSUMOWANIE KONTRAKTU THEME
+============================
+
+Każdy nowy theme:
+
+templates/<nazwa>/
+    race.html
+    general.html
+    style.css
+
+Musi:
+
+1. zawierać #canvas,
+2. obsługiwać race i general,
+3. renderować kolumny dynamicznie,
+4. używać general_heading w general.html,
+5. preferować display_info,
+6. ukrywać footer, gdy sponsor_logos jest puste,
+7. zachować proporcje logo przez object-fit: contain,
+8. respektować {{ accent }},
+9. respektować {{ canvas_width }} i {{ canvas_height }},
+10. nie tworzyć sztucznej pustej wysokości tabeli,
+11. nie wymagać zmian parser.py,
+12. działać w preview i eksporcie PNG.
+
+Jeśli nowy layout spełnia ten kontrakt, powinien działać jako niezależny
+szablon bez ingerencji w logikę Results Enhancer Studio.
+"""

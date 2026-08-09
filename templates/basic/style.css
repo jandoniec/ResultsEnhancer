@@ -1,0 +1,416 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --accent: {{ accent }};
+  --ink: #0d0f12;
+  --muted: #69758a;
+  --line: #dfe4ea;
+  --soft: #f7f9fb;
+  --paper: #ffffff;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #eef1f5;
+  font-family: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+}
+
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+
+#canvas {
+  width: {{ canvas_width }}px;
+  height: {{ canvas_height }}px;
+  background: var(--paper);
+  padding: 48px 56px 40px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* no rounded card, no colored top stripe */
+#canvas::before { display: none; }
+
+.topbar {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  align-items: center;
+  column-gap: 28px;
+  min-height: 94px;
+}
+
+.event-logo {
+  width: 118px;
+  height: 70px;
+  object-fit: contain;
+  object-position: left center;
+  display: block;
+}
+
+.brand-block {
+  text-align: left;
+}
+
+/*
+  When there is no event logo, do not keep the empty first grid column.
+  The regatta name gets the full available width, which also gives the
+  one-line title fitting script much more room before it has to shrink.
+*/
+.topbar:not(:has(.event-logo)) {
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
+}
+
+.topbar:not(:has(.event-logo)) .brand-block {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+.eyebrow {
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+
+.event-title {
+  font-size: 38px;
+  line-height: 1.02;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  overflow: visible;
+  min-width: 0;
+}
+
+.event-meta {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* long divider exactly like the older Basic */
+.topbar::after {
+  content: "";
+  grid-column: 1 / -1;
+  height: 1px;
+  background: var(--line);
+  margin-top: 26px;
+}
+
+.section-head {
+  margin-top: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.section-title {
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+
+.section-meta {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kind {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 0 8px 2px 0;
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+
+.warning {
+  margin-top: 8px;
+  color: #a75800;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.table-wrap {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  overflow: hidden;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+thead th {
+  background: #f3f5f7;
+  color: #4f5a6b;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+thead th.num,
+tbody td.num {
+  text-align: right;
+}
+
+tbody tr {
+  border-bottom: 1px solid #e7ebef;
+}
+
+tbody tr:last-child {
+  border-bottom: 0;
+}
+
+tbody tr:nth-child(even) {
+  background: #f8f9fb;
+}
+
+tbody td {
+  padding: 14px 12px;
+  font-size: 15px;
+  line-height: 1.15;
+  font-weight: 500;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pos {
+  width: 62px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.boat {
+  font-weight: 800;
+}
+
+.points {
+  font-weight: 900;
+}
+
+/* partner strip */
+.footer {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  align-items: center;
+  gap: 24px;
+}
+
+.footer-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .14em;
+  color: var(--muted);
+}
+
+.sponsors {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px 24px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/*
+  Bigger visual slots than before. Because the container wraps, excess
+  logos automatically continue on a second row rather than being shrunk.
+*/
+.sponsors img {
+  width: 176px;
+  height: 60px;
+  flex: 0 0 176px;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+}
+
+/* width hints close to the screenshot */
+th:nth-child(1), td:nth-child(1) { width: 5%; }
+th:nth-child(2), td:nth-child(2) { width: 17%; }
+th:nth-child(3), td:nth-child(3) { width: 11%; }
+th:nth-child(4), td:nth-child(4) { width: 17%; }
+th:nth-child(5), td:nth-child(5) { width: 20%; }
+
+/* Accent is intentionally subtle in Basic.
+   It is still functional, but only used where branding makes sense. */
+a, .accent { color: var(--accent); }
+
+
+/* =========================================================
+   BASIC — ADAPTIVE DENSITY
+   row_count is supplied by render.py.
+   Supports up to 40 boats on one 1920×1080 canvas.
+   ========================================================= */
+
+{% if row_count >= 18 and row_count <= 24 %}
+#canvas { padding: 34px 48px 28px; }
+.topbar { grid-template-columns: 108px 1fr; column-gap: 22px; min-height: 74px; }
+.event-logo { width: 96px; height: 58px; }
+.eyebrow { font-size: 10px; margin-bottom: 6px; }
+.event-title { font-size: 31px; }
+.event-meta { margin-top: 5px; font-size: 12px; }
+.topbar::after { margin-top: 15px; }
+.section-head { margin-top: 15px; }
+.section-title { font-size: 21px; }
+.section-meta { margin-top: 5px; font-size: 10px; }
+.kind { font-size: 9px; }
+.warning { margin-top: 5px; font-size: 9px; }
+.table-wrap { margin-top: 10px; }
+thead th { padding: 7px 9px; font-size: 9px; }
+tbody td { padding: 6px 9px; font-size: 10px; line-height: 1.05; }
+.footer { margin-top: 12px; padding-top: 9px; min-height: 48px; }
+.footer-label { font-size: 8px; }
+.sponsors { gap: 12px 18px; }
+.sponsors img { width: 132px; height: 44px; flex-basis: 132px; }
+{% endif %}
+
+{% if row_count >= 25 and row_count <= 32 %}
+#canvas { padding: 26px 42px 22px; }
+.topbar { grid-template-columns: 90px 1fr; column-gap: 18px; min-height: 58px; }
+.event-logo { width: 80px; height: 46px; }
+.eyebrow { font-size: 8px; margin-bottom: 4px; }
+.event-title { font-size: 27px; }
+.event-meta { margin-top: 3px; font-size: 9px; }
+.topbar::after { margin-top: 10px; }
+.section-head { margin-top: 10px; gap: 14px; }
+.section-title { font-size: 18px; }
+.section-meta { margin-top: 3px; font-size: 8px; }
+.kind { font-size: 8px; }
+.warning { margin-top: 3px; font-size: 8px; }
+.table-wrap { margin-top: 7px; }
+thead th { padding: 5px 7px; font-size: 8px; }
+tbody td { padding: 4.5px 7px; font-size: 8.8px; line-height: 1.02; }
+.footer { margin-top: 8px; padding-top: 7px; min-height: 40px; grid-template-columns: 90px 1fr; }
+.footer-label { font-size: 7px; }
+.sponsors { gap: 10px 16px; }
+.sponsors img { width: 112px; height: 38px; flex-basis: 112px; }
+{% endif %}
+
+{% if row_count >= 33 %}
+#canvas { padding: 20px 34px 16px; }
+.topbar { grid-template-columns: 76px 1fr; column-gap: 14px; min-height: 46px; }
+.event-logo { width: 67px; height: 38px; }
+.eyebrow { font-size: 7px; line-height: 1; margin-bottom: 3px; letter-spacing: .08em; }
+.event-title { font-size: 23px; line-height: 1; }
+.event-meta { margin-top: 2px; font-size: 8px; line-height: 1; }
+.topbar::after { margin-top: 7px; }
+.section-head { margin-top: 7px; gap: 10px; }
+.section-title { font-size: 15px; line-height: 1; }
+.section-meta { margin-top: 2px; font-size: 7px; line-height: 1; }
+.kind { font-size: 7px; line-height: 1; padding: 0; }
+.warning { margin-top: 2px; font-size: 7px; line-height: 1; }
+.table-wrap { margin-top: 5px; }
+thead th { padding: 4px 6px; font-size: 7px; line-height: 1; }
+tbody td { padding: 3.2px 6px; font-size: 7.8px; line-height: 1; }
+.footer { margin-top: 6px; padding-top: 5px; min-height: 32px; grid-template-columns: 72px 1fr; gap: 10px; }
+.footer-label { font-size: 6px; }
+.sponsors { gap: 8px 12px; }
+.sponsors img { width: 92px; height: 31px; flex-basis: 92px; }
+{% endif %}
+
+/* 1080×1080 */
+{% if canvas_width <= 1100 and canvas_height <= 1100 %}
+#canvas { padding: 30px 34px 24px; }
+.topbar { grid-template-columns: 86px 1fr; column-gap: 16px; min-height: 66px; }
+.event-logo { width: 76px; height: 48px; }
+.eyebrow { font-size: 9px; margin-bottom: 5px; }
+.event-title { font-size: 25px; }
+.event-meta { margin-top: 4px; font-size: 10px; }
+.topbar::after { margin-top: 13px; }
+.section-head { margin-top: 13px; gap: 10px; }
+.section-title { font-size: 19px; }
+.section-meta { margin-top: 4px; font-size: 9px; }
+.kind { font-size: 8px; }
+.warning { margin-top: 4px; font-size: 8px; }
+.table-wrap { margin-top: 9px; flex: 0 0 auto; }
+thead th { font-size: 8px; padding: 7px 5px; }
+tbody td { padding: 6px 5px; font-size: 9px; line-height: 1.02; }
+.footer { margin-top: 10px; padding-top: 9px; min-height: 46px; grid-template-columns: 72px 1fr; gap: 10px; }
+.footer-label { font-size: 7px; }
+.sponsors { gap: 9px 12px; }
+.sponsors img { width: 108px; height: 37px; flex-basis: 108px; }
+th:nth-child(1), td:nth-child(1) { width: 5%; }
+th:nth-child(2), td:nth-child(2) { width: 15%; }
+th:nth-child(3), td:nth-child(3) { width: 10%; }
+th:nth-child(4), td:nth-child(4) { width: 17%; }
+th:nth-child(5), td:nth-child(5) { width: 19%; }
+
+{% if row_count >= 18 %}
+#canvas { padding-top: 20px; padding-bottom: 16px; }
+.topbar { min-height: 48px; grid-template-columns: 68px 1fr; }
+.event-logo { width: 58px; height: 36px; }
+.eyebrow { font-size: 7px; margin-bottom: 3px; }
+.event-title { font-size: 20px; }
+.event-meta { font-size: 8px; margin-top: 2px; }
+.topbar::after { margin-top: 7px; }
+.section-head { margin-top: 7px; }
+.section-title { font-size: 14px; }
+.section-meta { font-size: 7px; margin-top: 2px; }
+.kind, .warning { font-size: 6.5px; }
+.table-wrap { margin-top: 5px; }
+thead th { font-size: 6.8px; padding: 4px 4px; }
+tbody td { font-size: 7.3px; padding: 3.3px 4px; }
+.footer { margin-top: 5px; padding-top: 5px; min-height: 30px; }
+.footer-label { font-size: 6px; }
+.sponsors img { width: 82px; height: 28px; flex-basis: 82px; }
+{% endif %}
+{% endif %}
+
+
+/* Partner footer may become two rows when many logos are present. */
+.footer {
+  height: auto;
+}
+
+.sponsors {
+  align-content: center;
+}
+
+/* If there are many partners, use the available line width instead of squeezing logos. */
+{% if sponsor_count >= 7 %}
+.footer {
+  align-items: start;
+}
+
+.footer-label {
+  padding-top: 8px;
+}
+{% endif %}
+

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<style>
+{{ css | safe }}
+</style>
+</head>
+<body>
+<section id="canvas">
+  <header class="topbar">
+    <div class="brand-block">
+      {% if event_logo %}<img class="event-logo" src="{{ event_logo }}" alt="Logo regat">{% endif %}
+      <div class="event-title">{{ data.event_name }}</div>
+      <div class="event-meta">{{ data.organizer }}{% if data.organizer and data.date_text %} · {% endif %}{{ data.date_text }}</div>
+    </div>
+  </header>
+
+  <div class="section-head">
+    <div>
+      <div class="section-title">{{ general_heading }}</div>
+      {% if data.info %}<div class="section-meta">{{ data.info | join(' · ') }}</div>{% endif %}
+    </div>
+    <div class="kind">SERIA</div>
+  </div>
+  {% if show_warning and data.warning %}<div class="warning">{{ data.warning }}</div>{% endif %}
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          {% for col in columns %}
+          <th class="{% if col.numeric %}num{% endif %}">{{ col.name }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in data.rows %}
+        <tr>
+          {% for col in columns %}
+          {% set value = row[col.index] %}
+          <td class="{% if loop.index == 1 %}pos{% endif %} {% if loop.index == 2 %}boat{% endif %} {% if col.numeric %}num{% endif %} {% if 'Punk' in col.name %}points{% endif %}">{{ value }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if sponsor_logos %}
+  <footer class="footer">
+    <div class="footer-label">PARTNERZY</div>
+    <div class="sponsors">
+      {% for logo in sponsor_logos %}<img src="{{ logo }}" alt="Sponsor">{% endfor %}
+    </div>
+  </footer>
+  {% endif %}
+</section>
+</body>
+</html>
