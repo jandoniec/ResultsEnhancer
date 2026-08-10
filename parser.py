@@ -18,11 +18,49 @@ class ResultsData:
     info: List[str] = field(default_factory=list)
     columns: List[str] = field(default_factory=list)
     rows: List[List[str]] = field(default_factory=list)
+    # Parallel matrix: True means the source SOR cell was visually crossed out.
+    discarded_cells: List[List[bool]] = field(default_factory=list)
     result_kind: str = "race"  # race | general
 
 
 def clean(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
+
+
+def is_discarded_cell(cell) -> bool:
+    """Return True when SOR marks a result as a discard/throw-out.
+
+    Supports semantic strike tags as well as common CSS/class variants.
+    """
+    if cell is None:
+        return False
+
+    markers = (
+        "strike",
+        "strikethrough",
+        "line-through",
+        "discard",
+        "discarded",
+        "odrzut",
+        "skresl",
+    )
+
+    for node in [cell] + list(cell.find_all(True)):
+        if getattr(node, "name", None) in {"s", "del", "strike"}:
+            return True
+
+        style = str(node.get("style", "")).lower().replace(" ", "")
+        if (
+            "text-decoration:line-through" in style
+            or "text-decoration-line:line-through" in style
+        ):
+            return True
+
+        classes = " ".join(node.get("class", [])).lower()
+        if any(marker in classes for marker in markers):
+            return True
+
+    return False
 
 
 def infer_kind(section_title: str, columns: List[str]) -> str:
@@ -77,12 +115,20 @@ def parse_sor_html(path: str | Path) -> ResultsData:
     body = results_table.find("tbody")
     trs = body.find_all("tr") if body else results_table.find_all("tr")[1:]
     for tr in trs:
-        cells = [clean(c.get_text(" / ", strip=True)) for c in tr.find_all(["th", "td"])]
+        raw_cells = tr.find_all(["th", "td"])
+        cells = [clean(c.get_text(" / ", strip=True)) for c in raw_cells]
+        discarded = [is_discarded_cell(c) for c in raw_cells]
+
         if not cells:
             continue
+
         if len(cells) < len(data.columns):
-            cells += [""] * (len(data.columns) - len(cells))
+            missing = len(data.columns) - len(cells)
+            cells += [""] * missing
+            discarded += [False] * missing
+
         data.rows.append(cells[: len(data.columns)])
+        data.discarded_cells.append(discarded[: len(data.columns)])
 
     data.result_kind = infer_kind(data.section_title, data.columns)
     return data

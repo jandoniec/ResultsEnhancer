@@ -36,10 +36,11 @@
       </thead>
       <tbody>
         {% for row in data.rows %}
+        {% set row_index = loop.index0 %}
         <tr>
           {% for col in columns %}
           {% set value = row[col.index] %}
-          <td class="{% if loop.index == 1 %}pos{% endif %} {% if loop.index == 2 %}boat{% endif %} {% if col.numeric %}num{% endif %} {% if 'Punk' in col.name %}points{% endif %}">{{ value }}</td>
+          <td class="{% if loop.index == 1 %}pos{% endif %} {% if loop.index == 2 %}boat{% endif %} {% if col.numeric %}num{% endif %} {% if 'Punk' in col.name %}points{% endif %}{% if data.discarded_cells and data.discarded_cells[row_index][col.index] %} discarded{% endif %}">{% if data.discarded_cells and data.discarded_cells[row_index][col.index] %}<del>{{ value }}</del>{% else %}{{ value }}{% endif %}</td>
           {% endfor %}
         </tr>
         {% endfor %}
