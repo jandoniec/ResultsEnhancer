@@ -25,6 +25,7 @@ CURRENT = {
     "accent": "#0B5EA8",
     "show_warning": True,
     "final_results": False,
+    "sponsor_logo_scale": 100,
     "width": 1920,
     "height": 1080,
     "revision": 0,
@@ -47,6 +48,7 @@ body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-seri
 h1{font-size:22px;margin:0 0 6px}.muted{color:#667085;font-size:14px;margin-bottom:24px}
 .group{margin:0 0 20px}.group>label{display:block;font-size:12px;font-weight:800;letter-spacing:.06em;color:#667085;margin:0 0 8px}
 input,select,button{font:inherit}.field{width:100%;padding:10px 12px;border:1px solid #d0d5dd;border-radius:8px;background:#fff}
+input[type="range"]{width:100%}
 .button{width:100%;padding:11px 14px;border-radius:8px;border:0;background:#0b5ea8;color:white;font-weight:800;cursor:pointer}
 .button.secondary{background:#eef2f6;color:#101828;margin-top:8px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -61,6 +63,8 @@ iframe{width:100%;height:calc(100vh - 92px);border:0;background:#eef2f7;border-r
 .color-row{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center}.color-input{width:56px;height:42px;padding:3px;border:1px solid #d0d5dd;background:#fff;cursor:pointer}
 .color-value{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:#475467}
 .live-note{font-size:11px;color:#98a2b3;margin-top:6px}
+.range-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+.range-value{min-width:54px;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:#475467}
 </style>
 </head>
 <body>
@@ -118,6 +122,14 @@ iframe{width:100%;height:calc(100vh - 92px);border:0;background:#eef2f7;border-r
 {% else %}<div class="empty">Nie dodano jeszcze partnerów.</div>{% endif %}
 </div>
 
+<div class="group"><label>WIELKOŚĆ LOGOTYPÓW PARTNERÓW</label>
+<div class="range-row">
+  <input class="live-control" type="range" id="sponsorScale" name="sponsor_logo_scale" min="85" max="130" step="5" value="{{ sponsor_logo_scale }}">
+  <div class="range-value" id="sponsorScaleValue">{{ sponsor_logo_scale }}%</div>
+</div>
+<div class="live-note">Zakres 85–130%. Przy większej liczbie partnerów logotypy nadal przechodzą do kolejnego wiersza.</div>
+</div>
+
 <div class="group"><label>KOLOR PRZEWODNI</label>
 <div class="color-row"><input class="color-input" type="color" id="accentPicker" name="accent" value="{{ accent }}"><div class="color-value" id="accentValue">{{ accent }}</div></div>
 <div class="live-note">Kolor jest przekazywany do CSS jako zmienna szablonu.</div>
@@ -148,6 +160,13 @@ const value=document.getElementById('accentValue');
 if(picker && value){
   picker.addEventListener('input',()=>{ value.textContent=picker.value.toUpperCase(); });
   picker.addEventListener('change',submitPreview);
+}
+
+const sponsorScale=document.getElementById('sponsorScale');
+const sponsorScaleValue=document.getElementById('sponsorScaleValue');
+if(sponsorScale && sponsorScaleValue){
+  sponsorScale.addEventListener('input',()=>{ sponsorScaleValue.textContent = sponsorScale.value + '%'; });
+  sponsorScale.addEventListener('change',submitPreview);
 }
 </script>
 </body></html>
@@ -285,6 +304,7 @@ def page_context():
         height=CURRENT["height"],
         warning=CURRENT["show_warning"],
         final_results=CURRENT["final_results"],
+        sponsor_logo_scale=CURRENT["sponsor_logo_scale"],
         mode=CURRENT["mode"],
         theme=CURRENT["theme"],
         event_logo=event_logo_view(),
@@ -323,6 +343,10 @@ def index():
 
             CURRENT["show_warning"] = "warning" in request.form
             CURRENT["final_results"] = "final_results" in request.form
+            try:
+                CURRENT["sponsor_logo_scale"] = max(85, min(130, int(request.form.get("sponsor_logo_scale") or CURRENT["sponsor_logo_scale"] or 100)))
+            except ValueError:
+                pass
             CURRENT["width"] = max(320, int(request.form.get("width") or CURRENT["width"] or 1920))
             CURRENT["height"] = max(320, int(request.form.get("height") or CURRENT["height"] or 1080))
 
@@ -349,7 +373,7 @@ def index():
                     data, tmp_html,
                     theme=CURRENT["theme"], mode=CURRENT["mode"], accent=CURRENT["accent"],
                     event_logo=CURRENT["event_logo"], sponsor_logos=CURRENT["sponsors"],
-                    show_warning=CURRENT["show_warning"], final_results=CURRENT["final_results"], canvas_width=CURRENT["width"], canvas_height=CURRENT["height"]
+                    show_warning=CURRENT["show_warning"], final_results=CURRENT["final_results"], sponsor_logo_scale=CURRENT["sponsor_logo_scale"], canvas_width=CURRENT["width"], canvas_height=CURRENT["height"]
                 )
                 asyncio.run(screenshot_html(tmp_html, out_png, CURRENT["width"], CURRENT["height"]))
                 return send_file(out_png, as_attachment=True, download_name="wyniki.png")
@@ -371,7 +395,7 @@ def preview():
         data, out,
         theme=CURRENT["theme"], mode=CURRENT["mode"], accent=CURRENT["accent"],
         event_logo=CURRENT["event_logo"], sponsor_logos=CURRENT["sponsors"],
-        show_warning=CURRENT["show_warning"], final_results=CURRENT["final_results"], canvas_width=CURRENT["width"], canvas_height=CURRENT["height"]
+        show_warning=CURRENT["show_warning"], final_results=CURRENT["final_results"], sponsor_logo_scale=CURRENT["sponsor_logo_scale"], canvas_width=CURRENT["width"], canvas_height=CURRENT["height"]
     )
     response = app.response_class(out.read_text(encoding="utf-8"), mimetype="text/html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"

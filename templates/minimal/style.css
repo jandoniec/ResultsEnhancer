@@ -1,5 +1,6 @@
 :root {
   --accent: {{ accent }};
+  --sponsor-scale: {{ sponsor_logo_scale / 100 }};
   --ink: #111827;
   --muted: #6b7280;
   --line: #e5e7eb;
@@ -157,12 +158,12 @@ tbody tr:nth-child(odd) { background: #fcfdff; }
   do kolejnego wiersza zamiast robić się coraz mniejsze.
 */
 .sponsors img {
-  width: 178px;
-  height: 62px;
+  width: calc(178px * var(--sponsor-scale));
+  height: calc(62px * var(--sponsor-scale));
   object-fit: contain;
   object-position: center;
   display: block;
-  flex: 0 0 178px;
+  flex: 0 0 calc(178px * var(--sponsor-scale));
 }
 
 /* Przy dużej liczbie partnerów stopka może naturalnie urosnąć do 2+ wierszy. */
@@ -186,9 +187,9 @@ tbody tr:nth-child(odd) { background: #fcfdff; }
   }
 
   .sponsors img {
-    width: 132px;
-    height: 48px;
-    flex-basis: 132px;
+    width: calc(132px * var(--sponsor-scale));
+    height: calc(48px * var(--sponsor-scale));
+    flex-basis: calc(132px * var(--sponsor-scale));
   }
 }
 
@@ -230,7 +231,7 @@ th:nth-child(5), td:nth-child(5) { width: 18%; }
 thead th { padding: 8px 9px; font-size: 10px; }
 tbody td { padding: 7px 9px; font-size: 11px; line-height: 1.04; }
 .footer { margin-top: 12px; padding-top: 9px; min-height: 48px; }
-.sponsors img { width: 132px; height: 44px; flex-basis: 132px; }
+.sponsors img { width: calc(132px * var(--sponsor-scale)); height: calc(44px * var(--sponsor-scale)); flex-basis: calc(132px * var(--sponsor-scale)); }
 {% endif %}
 
 {% if row_count >= 25 and row_count <= 32 %}
@@ -249,7 +250,7 @@ thead th { padding: 5px 7px; font-size: 8px; }
 tbody td { padding: 4.5px 7px; font-size: 8.8px; line-height: 1.02; }
 .footer { margin-top: 8px; padding-top: 6px; min-height: 38px; }
 .footer-label { font-size: 8px; }
-.sponsors img { width: 108px; height: 36px; flex-basis: 108px; }
+.sponsors img { width: calc(108px * var(--sponsor-scale)); height: calc(36px * var(--sponsor-scale)); flex-basis: calc(108px * var(--sponsor-scale)); }
 {% endif %}
 
 {% if row_count >= 33 %}
@@ -269,6 +270,6 @@ tbody td { padding: 3.2px 6px; font-size: 7.8px; line-height: 1; }
 .footer { margin-top: 5px; padding-top: 4px; min-height: 30px; }
 .footer-label { font-size: 6px; }
 .sponsors { gap: 7px 10px; }
-.sponsors img { width: 82px; height: 28px; flex-basis: 82px; }
+.sponsors img { width: calc(82px * var(--sponsor-scale)); height: calc(28px * var(--sponsor-scale)); flex-basis: calc(82px * var(--sponsor-scale)); }
 {% endif %}
 

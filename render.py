@@ -63,6 +63,7 @@ def render_html(
     sponsor_logos: Iterable[str] = (),
     show_warning: bool = True,
     final_results: bool = False,
+    sponsor_logo_scale: int = 100,
     canvas_width: int = 1920,
     canvas_height: int = 1080,
 ) -> Path:
@@ -96,6 +97,7 @@ def render_html(
         row_count=row_count,
         title_length=title_length,
         result_mode=resolved_mode,
+        sponsor_logo_scale=max(85, min(130, int(sponsor_logo_scale))),
     )
 
     # Clean technical SOR metadata before it reaches the templates.
@@ -129,11 +131,11 @@ def render_html(
         general_heading = "Wyniki końcowe"
     elif resolved_mode == "general" and race_count > 0:
         if race_count == 1:
-            general_heading = "Wyniki po 1 wyścigu"
+            general_heading = "Wyniki generalne po 1 wyścigu"
         else:
-            general_heading = f"Wyniki po {race_count} wyścigach"
+            general_heading = f"Wyniki generalne po {race_count} wyścigach"
     else:
-        general_heading = getattr(data, "section_title", "") or "Wyniki"
+        general_heading = getattr(data, "section_title", "") or "Wyniki generalne"
 
     html = template.render(
         data=data,
@@ -153,6 +155,7 @@ def render_html(
         row_count=row_count,
         title_length=title_length,
         result_mode=resolved_mode,
+        sponsor_logo_scale=max(85, min(130, int(sponsor_logo_scale))),
     )
 
     out = Path(output_html)
